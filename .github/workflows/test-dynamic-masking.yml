@@ -43,7 +43,7 @@ jobs:
         shell: bash
         env:
           EXPORT_MODE: ${{ inputs.export_mode }}
-          OUTPUT_HAS_USERNAME: ${{ steps.fetch.outputs.LAB_MYSQL_USERNAME != '' }}
+          OUTPUT_HAS_USERNAME: ${{ steps.fetch.outputs.LAB_MYSQL_USER != '' }}
           OUTPUT_HAS_PASSWORD: ${{ steps.fetch.outputs.LAB_MYSQL_PASSWORD != '' }}
           OUTPUT_HAS_TOKEN: ${{ steps.fetch.outputs.token != '' }}
         run: |
@@ -56,7 +56,7 @@ jobs:
           expect_environment = mode == "environment-only"
 
           fields = [
-              ("MySQL username", "OUTPUT_HAS_USERNAME", "LAB_MYSQL_USERNAME"),
+              ("MySQL username", "OUTPUT_HAS_USERNAME", "LAB_MYSQL_USER"),
               ("MySQL password", "OUTPUT_HAS_PASSWORD", "LAB_MYSQL_PASSWORD"),
               ("Akeyless session token", "OUTPUT_HAS_TOKEN", "token"),
           ]
