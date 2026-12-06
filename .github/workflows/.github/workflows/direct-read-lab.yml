@@ -1,4 +1,4 @@
-name: Read JFrog lab secret
+name: Lab - direct Akeyless read
 
 on:
   workflow_dispatch:
