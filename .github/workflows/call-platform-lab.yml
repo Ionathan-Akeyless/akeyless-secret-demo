@@ -1,0 +1,12 @@
+name: Lab - call central Akeyless workflow
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  call-platform:
+    uses: Ionathan-Akeyless/akeyless-ci-platform-lab/.github/workflows/read-test-secret.yml@a2a170c60f20359498101e276ec437130b633156
