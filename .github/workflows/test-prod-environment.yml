@@ -1,0 +1,23 @@
+name: Lab - production environment approval
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Which job should run?
+        required: true
+        type: choice
+        default: production
+        options:
+          - production
+          - no-environment
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  call-platform:
+    uses: Ionathan-Akeyless/akeyless-ci-platform-lab/.github/workflows/prod-environment-lab.yml@b347021562a3a531c3eb15a8cff512c8c7812740
+    with:
+      mode: ${{ inputs.mode }}
