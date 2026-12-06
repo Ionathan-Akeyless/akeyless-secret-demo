@@ -9,4 +9,4 @@ permissions:
 
 jobs:
   call-platform:
-    uses: Ionathan-Akeyless/akeyless-ci-platform-lab/.github/workflows/read-test-secret.yml@0f33455bc4712015587288eaecc10de637257283
+    uses: Ionathan-Akeyless/akeyless-ci-platform-lab/.github/workflows/read-test-secret.yml@a2a170c60f20359498101e276ec437130b633156
