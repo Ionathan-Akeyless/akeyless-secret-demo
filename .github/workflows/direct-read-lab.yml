@@ -1,0 +1,72 @@
+name: Lab - direct Akeyless read
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+
+    env:
+      AKEYLESS_API_URL: https://unified.id-aws.cs.akeyless.fans/api/v2
+
+    steps:
+      - name: Authenticate to Akeyless using the existing JWT auth method
+        id: login
+        uses: akeyless-community/akeyless-github-action@v1.1.5
+        with:
+          access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
+          access-type: jwt
+          api-url: ${{ env.AKEYLESS_API_URL }}
+          export-secrets-to-outputs: 'true'
+          export-secrets-to-environment: 'false'
+
+      - name: Show caller and reusable workflow claims
+        shell: bash
+        env:
+          AKEYLESS_TOKEN: ${{ steps.login.outputs.token }}
+        run: |
+          set -euo pipefail
+
+          jq -n '{token: env.AKEYLESS_TOKEN}' |
+            curl --silent --show-error --fail \
+              --header 'Content-Type: application/json' \
+              --data-binary @- \
+              "$AKEYLESS_API_URL/describe-sub-claims" |
+            jq -e '.sub_claims | {
+              repository,
+              repository_id,
+              repository_owner_id,
+              workflow_ref,
+              workflow_sha,
+              job_workflow_ref,
+              job_workflow_sha
+            }'
+
+      - name: Fetch /jfrog/reusable-workflow-check using the same session
+        id: fetch
+        uses: akeyless-community/akeyless-github-action@v1.1.5
+        with:
+          token: ${{ steps.login.outputs.token }}
+          api-url: ${{ env.AKEYLESS_API_URL }}
+          static-secrets: |
+            - name: "/jfrog/reusable-workflow-check"
+              output-name: "lab_secret"
+          export-secrets-to-outputs: 'true'
+          export-secrets-to-environment: 'false'
+
+      - name: Confirm the secret was fetched
+        shell: bash
+        env:
+          LAB_SECRET: ${{ steps.fetch.outputs.lab_secret }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$LAB_SECRET" ]]; then
+            echo "::error::Akeyless returned an empty secret output."
+            exit 1
+          fi
+          echo "PASS: fetched /jfrog/reusable-workflow-check."
