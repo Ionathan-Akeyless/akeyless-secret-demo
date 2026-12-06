@@ -27,7 +27,7 @@ jobs:
     steps:
       - name: Fetch one MySQL dynamic credential
         id: fetch
-        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        uses: akeyless-community/akeyless-github-action@v1.1.5
         with:
           access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
           access-type: jwt
