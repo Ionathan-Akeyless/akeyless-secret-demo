@@ -1,0 +1,79 @@
+name: Lab - dynamic secret masking and exports
+
+on:
+  workflow_dispatch:
+    inputs:
+      export_mode:
+        description: How should the action expose the fetched credential?
+        required: true
+        type: choice
+        default: outputs-only
+        options:
+          - outputs-only
+          - environment-only
+          - neither
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AKEYLESS_API_URL: https://unified.id-aws.cs.akeyless.fans/api/v2
+
+jobs:
+  test-dynamic-secret:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Fetch one MySQL dynamic credential
+        id: fetch
+        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        with:
+          access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
+          access-type: jwt
+          api-url: ${{ env.AKEYLESS_API_URL }}
+          dynamic-secrets: |
+            - name: "/Test/demo/mysql-eks-ds"
+              prefix-json-secrets: "LAB_MYSQL"
+          parse-json-secrets: 'true'
+          export-secrets-to-outputs: ${{ inputs.export_mode == 'outputs-only' }}
+          export-secrets-to-environment: ${{ inputs.export_mode == 'environment-only' }}
+
+      - name: Check what reached the next step
+        shell: bash
+        env:
+          EXPORT_MODE: ${{ inputs.export_mode }}
+          OUTPUT_HAS_USERNAME: ${{ steps.fetch.outputs.LAB_MYSQL_USERNAME != '' }}
+          OUTPUT_HAS_PASSWORD: ${{ steps.fetch.outputs.LAB_MYSQL_PASSWORD != '' }}
+          OUTPUT_HAS_TOKEN: ${{ steps.fetch.outputs.token != '' }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import sys
+
+          mode = os.environ["EXPORT_MODE"]
+          expect_outputs = mode == "outputs-only"
+          expect_environment = mode == "environment-only"
+
+          fields = [
+              ("MySQL username", "OUTPUT_HAS_USERNAME", "LAB_MYSQL_USERNAME"),
+              ("MySQL password", "OUTPUT_HAS_PASSWORD", "LAB_MYSQL_PASSWORD"),
+              ("Akeyless session token", "OUTPUT_HAS_TOKEN", "token"),
+          ]
+
+          print(f"Export mode: {mode}")
+          passed = True
+
+          for label, output_flag, env_name in fields:
+              has_output = os.environ[output_flag].lower() == "true"
+              has_environment = bool(os.environ.get(env_name))
+              print(f"{label}: output={has_output}, environment={has_environment}")
+
+              if has_output != expect_outputs or has_environment != expect_environment:
+                  passed = False
+
+          if not passed:
+              sys.exit("FAIL: observed exports differ from the selected mode.")
+
+          print("PASS: all three fields matched the selected export mode.")
+          PY
