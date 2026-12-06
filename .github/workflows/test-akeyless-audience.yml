@@ -1,0 +1,100 @@
+name: Lab - test Akeyless audience
+
+on:
+  workflow_dispatch:
+    inputs:
+      audience_mode:
+        description: Which audience should this job request?
+        required: true
+        type: choice
+        default: correct
+        options:
+          - correct
+          - wrong
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AKEYLESS_API_URL: https://unified.id-aws.cs.akeyless.fans/api/v2
+
+jobs:
+  test-audience:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Select and display the requested audience
+        id: audience
+        shell: bash
+        env:
+          MODE: ${{ inputs.audience_mode }}
+          EXPECTED_AUDIENCE: ${{ vars.AKEYLESS_AUD_TEST_EXPECTED }}
+          ACCESS_ID: ${{ vars.AKEYLESS_AUD_TEST_ACCESS_ID }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$EXPECTED_AUDIENCE" || -z "$ACCESS_ID" ]]; then
+            echo "::error::Set both AKEYLESS_AUD_TEST_EXPECTED and AKEYLESS_AUD_TEST_ACCESS_ID in this repo."
+            exit 1
+          fi
+
+          requested="$EXPECTED_AUDIENCE"
+          if [[ "$MODE" == "wrong" ]]; then
+            requested="${EXPECTED_AUDIENCE%/}/deliberately-wrong"
+          fi
+
+          echo "Caller: $GITHUB_REPOSITORY"
+          echo "Requested audience: $requested"
+          printf 'value=%s\n' "$requested" >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate to Akeyless with the requested audience
+        id: login
+        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        with:
+          access-id: ${{ vars.AKEYLESS_AUD_TEST_ACCESS_ID }}
+          access-type: jwt
+          audience-url: ${{ steps.audience.outputs.value }}
+          api-url: ${{ env.AKEYLESS_API_URL }}
+          export-secrets-to-outputs: 'true'
+          export-secrets-to-environment: 'false'
+
+      - name: Show the audience and caller Akeyless received
+        shell: bash
+        env:
+          AKEYLESS_TOKEN: ${{ steps.login.outputs.token }}
+        run: |
+          set -euo pipefail
+
+          jq -n '{token: env.AKEYLESS_TOKEN}' |
+            curl --silent --show-error --fail \
+              --header 'Content-Type: application/json' \
+              --data-binary @- \
+              "$AKEYLESS_API_URL/describe-sub-claims" |
+            jq -e '.sub_claims | {iss, aud, repository, repository_id, run_id}'
+
+      - name: Fetch the audience test secret using the same session
+        id: fetch
+        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        with:
+          token: ${{ steps.login.outputs.token }}
+          api-url: ${{ env.AKEYLESS_API_URL }}
+          static-secrets: |
+            - name: "/jfrog/audience-check"
+              output-name: "lab_secret"
+          export-secrets-to-outputs: 'true'
+          export-secrets-to-environment: 'false'
+
+      - name: Confirm the expected dummy secret was fetched
+        shell: bash
+        env:
+          LAB_SECRET: ${{ steps.fetch.outputs.lab_secret }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$LAB_SECRET" != 'audience-lab-ok' ]]; then
+            echo "::error::The expected dummy value was not returned."
+            exit 1
+          fi
+
+          echo "PASS: fetched /jfrog/audience-check."
